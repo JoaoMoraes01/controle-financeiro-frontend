@@ -11,10 +11,11 @@ Protótipo de um sistema de controle de gastos para empresas e para uso pessoal.
 - Lucro, entradas, gastos, gráfico por categoria e histórico por mês
 - Cadastro, edição e exclusão de gastos e entradas
 - Categorias de gasto e orçamentos definidos pelo usuário
-- Campos próprios por tipo: Clientes, Produtos, Pacientes, Alunos, Pedidos e Outros
+- Campos próprios por tipo: Clientes, Produtos, Alunos, Pedidos e Outros
 - Modo de uso pessoal com metas para guardar dinheiro
 - Relatórios em PDF, Excel e Word
 - Modo claro e escuro, menu recolhível e foto de perfil
+- Layout para celular (navegação inferior e tabelas em cartões), tablet e computador
 
 ## Como usar
 
