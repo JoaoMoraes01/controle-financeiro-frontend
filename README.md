@@ -4,17 +4,6 @@ Protótipo de um sistema de controle de gastos para empresas e para uso pessoal.
 
 **Demonstração:** https://joaomoraes01.github.io/controle-financeiro-frontend/
 
-## Duas versões
-
-| Versão | Para quem | Código | Site |
-|---|---|---|---|
-| V1 | Empresas e demonstração | `index.html` desta branch | [abrir](https://joaomoraes01.github.io/controle-financeiro-frontend/) |
-| V2 | Uso pessoal, com login, banco de dados, avisos e uso sem internet | branch [`v2-uso-pessoal`](https://github.com/JoaoMoraes01/controle-financeiro-frontend/tree/v2-uso-pessoal) | [abrir](https://joaomoraes01.github.io/controle-financeiro-frontend/v2/) |
-
-Há dois `index.html` porque cada um é de uma versão. A pasta `v2/` é a cópia publicada da V2: não edite nela, edite na branch `v2-uso-pessoal`. A descrição completa da V2 está no README daquela branch.
-
-**O restante deste arquivo descreve a V1.**
-
 ## Funcionalidades
 
 - Criação de conta e login (somente demonstração)
