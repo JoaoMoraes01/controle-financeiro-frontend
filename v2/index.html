@@ -6,6 +6,10 @@
 <title>Meu dinheiro</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1C74C4">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://qspusothaaedgarrcycu.supabase.co https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Meu dinheiro">
 <link rel="icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -364,8 +368,8 @@ async function pull(table,tk){
 const upsert=(table,rows,tk,keys)=>api(`/rest/v1/${table}?on_conflict=${keys}`,{body:rows,token:tk,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
 
 // O aparelho guarda uma cópia do que já foi enviado. O que estiver diferente dela é o que falta enviar.
-let syncing=null,syncTimer,syncState='';
-function showSync(s){syncState=s;const el=$('#sync');if(el)el.textContent=s}
+let syncing=null,syncTimer,syncState='',fails=0,wait=0;
+function showSync(s,ms){syncState=s;const el=$('#sync');el.textContent=s;clearTimeout(el.t);if(ms)el.t=setTimeout(()=>el.textContent='',ms)}
 function schedule(ms=800){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
 const busy=()=>$('#modal').open||drag||arranging||picker.open||['lancar','config'].includes(page);
 function sync(){
@@ -374,7 +378,7 @@ function sync(){
   return syncing=(async()=>{
     const uid=user.id,sk='cfp:sync:'+uid,shadow=store.get(sk)||{lancamentos:{},contas:{},metas:{},prefs:null};
     try{
-      showSync('Sincronizando…');
+      let sent=false;
       const tk=await token(),before=norm(data);
       // 1. envia o que mudou ou foi apagado neste aparelho
       for(const[table,t]of Object.entries(TABLES)){
@@ -382,9 +386,10 @@ function sync(){
         const changed=list.map(t.to).filter(r=>norm(r)!==shadow[table][r.id]);
         const gone=Object.keys(shadow[table]).filter(id=>!ids.has(id)).map(id=>({...JSON.parse(shadow[table][id]),excluido_em:new Date().toISOString()}));
         const out=[...changed.map(r=>({...r,excluido_em:null})),...gone];
-        if(out.length){await upsert(table,out.map(r=>({user_id:uid,...r})),tk,'user_id,id');changed.forEach(r=>shadow[table][r.id]=norm(r));gone.forEach(r=>delete shadow[table][r.id]);store.set(sk,shadow)}
+        if(out.length){sent=true;await upsert(table,out.map(r=>({user_id:uid,...r})),tk,'user_id,id');changed.forEach(r=>shadow[table][r.id]=norm(r));gone.forEach(r=>delete shadow[table][r.id]);store.set(sk,shadow)}
       }
-      if(shadow.prefs&&norm(prefs(data))!==shadow.prefs){await upsert('preferencias',[{user_id:uid,dados:prefs(data)}],tk,'user_id');shadow.prefs=norm(prefs(data));store.set(sk,shadow)}
+      if(shadow.prefs&&norm(prefs(data))!==shadow.prefs){sent=true;await upsert('preferencias',[{user_id:uid,dados:prefs(data)}],tk,'user_id');shadow.prefs=norm(prefs(data));store.set(sk,shadow)}
+      if(sent)showSync('Salvo na nuvem',2500);else if(syncState!=='Salvo na nuvem')showSync('');
       // 2. traz o que está no banco
       const next={...data},fresh={lancamentos:{},contas:{},metas:{},prefs:null};
       for(const[table,t]of Object.entries(TABLES)){
@@ -400,10 +405,10 @@ function sync(){
       // se algo mudou durante a busca, ou há um formulário aberto, tenta de novo depois
       if(norm(data)!==before){schedule(1500);return false}
       if(norm(next)!==before){
-        if(busy()&&!$('#app').hidden){schedule(5000);showSync('');return false}
+        if(busy()&&!$('#app').hidden){schedule(5000);return false}
         data=migrate(next);user.name=data.name||user.name;store.set('cfp:data:'+uid,data);if(!$('#app').hidden)render();
       }
-      store.set(sk,fresh);showSync('Salvo na nuvem');return true;
+      store.set(sk,fresh);return true;
     }catch(err){
       console.warn(err.message);
       const out=err.status===400||err.status===401;
@@ -422,7 +427,7 @@ async function adoptOld(){
   const mail=oldKeys().find(m=>{const d=store.get('cfp:data:'+m);return d&&(d.tx.length||d.bills?.length||d.goals?.length)});
   if(!mail)return;
   const r=await ask({title:'Enviar os dados deste aparelho?',text:'Há lançamentos salvos aqui antes da conta na nuvem. Se forem só exemplos, escolha "Não enviar".',ok:'Enviar',cancel:'Não enviar'});
-  if(r){const d=store.get('cfp:data:'+mail),u=store.get('cfp:users')[mail];data=migrate({...d,bills:d.bills||[],goals:d.goals||[],name:u.name,photo:u.photo});user.name=u.name;store.set('cfp:data:'+user.id,data)}
+  if(r){const d=store.get('cfp:data:'+mail),u=store.get('cfp:users')[mail];data=migrate({...d,bills:d.bills||[],goals:d.goals||[],name:u.name,photo:u.photo});user.name=u.name;store.set('cfp:data:'+user.id,data);store.del('cfp:data:'+mail)}
   store.del('cfp:users');
 }
 async function start(session){
@@ -438,13 +443,16 @@ async function start(session){
 }
 $('#authForm').onsubmit=async e=>{
   e.preventDefault();
-  const msg=$('#authMsg'),btn=$('#authBtn');msg.textContent='';btn.disabled=true;btn.textContent='Entrando…';
+  const msg=$('#authMsg'),btn=$('#authBtn'),left=Math.ceil((wait-Date.now())/1000);
+  if(left>0){msg.textContent=`Muitas tentativas. Aguarde ${left} segundos.`;return}
+  msg.textContent='';btn.disabled=true;btn.textContent='Entrando…';
   try{
     const s=keepSession(await api('/auth/v1/token?grant_type=password',{body:{email:$('#aMail').value.trim().toLowerCase(),password:$('#aPass').value}}));
-    await start(s);$('#authForm').reset();
+    fails=0;await start(s);$('#authForm').reset();
   }catch(err){
     store.del('cfp:auth');user=data=null;
-    msg.textContent=err.status===400?'E-mail ou senha incorretos.':'Não foi possível entrar. Confira a internet e tente de novo.';
+    if(err.status===400&&++fails>=3)wait=Date.now()+Math.min(300,30*2**(fails-3))*1000;
+    msg.textContent=err.status===429?'Muitas tentativas. Aguarde alguns minutos.':err.status===400?'E-mail ou senha incorretos.':'Não foi possível entrar. Confira a internet e tente de novo.';
   }
   btn.disabled=false;btn.textContent='Entrar';
 };
@@ -453,8 +461,12 @@ function enter(){
   $('#auth').hidden=true;$('#app').hidden=false;page='painel';month=today().slice(0,7);render();sync();
 }
 async function leave(){
-  if(user)await Promise.race([sync(),new Promise(r=>setTimeout(r,4000))]);
-  store.del('cfp:auth');clearTimeout(syncTimer);user=data=null;$('#app').hidden=true;$('#auth').hidden=false;
+  if(user){
+    const uid=user.id,sent=await Promise.race([sync(),new Promise(r=>setTimeout(r,8000,false))]);
+    try{await api('/auth/v1/logout?scope=local',{method:'POST',token:await token()})}catch(e){}
+    if(sent){store.del('cfp:data:'+uid);store.del('cfp:sync:'+uid)}
+  }
+  store.del('cfp:auth');clearTimeout(syncTimer);user=data=null;showSync('');$('#app').hidden=true;$('#auth').hidden=false;
 }
 $('#logout').onclick=leave;
 $('#logout2').onclick=async()=>{if(await ask({title:'Sair da conta?',ok:'Sair',danger:true}))leave()};
@@ -703,7 +715,7 @@ function config(){
   ${data.cats.map((c,i)=>`<div class="cat"><input id="n${i}" aria-label="Nome da categoria" value="${esc(c.name)}" required><input id="b${i}" inputmode="numeric" data-mask="money" placeholder="0,00" aria-label="Orçamento em reais" value="${c.budget?num(c.budget):''}">${act('del',`data-rmcat="${i}"`,'Apagar')}</div>`).join('')}
   <button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></section>
   <p><button class="btn save">Salvar configurações</button> <span class="pos" role="status">${notice}</span></p></form>
-  <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados são enviados para a nuvem quando houver conexão.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">No Chrome do Android, abra o menu ⋮ e toque em "Instalar app" ou "Adicionar à tela inicial".</p>'}</section>
+  <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados são enviados para a nuvem quando houver conexão.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">Android: no Chrome, abra o menu ⋮ e toque em "Instalar app". iPhone: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>'}</section>
   <section class="box set"><h2>Seus dados</h2><div class="tools"><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
 }
 
