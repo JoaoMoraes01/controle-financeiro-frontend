@@ -186,8 +186,8 @@ nav button:hover{background:none}
 nav .lbl.full{display:none}nav .short{display:block}
 nav button[aria-current="page"],:root[data-theme="dark"] nav button[aria-current="page"]{background:var(--primary);color:var(--on-primary)}
 .content{padding:var(--s4) var(--s3) calc(96px + env(safe-area-inset-bottom))}
-.bar{gap:var(--s3);margin-bottom:var(--s4)}.user{flex:1}.tools{display:contents}
-#theme,#logout2{display:inline-flex;min-width:var(--touch);padding:0 var(--s3);font-size:var(--fs-sm)}
+.bar{gap:var(--s3);margin-bottom:var(--s4)}.user{flex:1}.bar .tools{display:contents}
+#theme,#logout2{display:none}
 .mp{order:5;width:100%;justify-content:space-between}.mp>button{min-width:var(--touch);min-height:40px}.mp .cur{flex:1;min-width:0}.mp .pop{left:0;width:auto}
 .box{padding:var(--s4)}
 .cat{grid-template-columns:minmax(0,1fr) auto;padding-bottom:var(--s3);border-bottom:1px solid var(--rule)}.cat input:first-child{grid-column:1/-1}
@@ -220,6 +220,20 @@ table:not(.keep) td[data-label="Ações"]{flex-wrap:wrap}td[data-label="Ações"
 #cfgForm>p{margin:var(--s4) 0}
 #sync{font-size:var(--fs-sm);color:var(--soft)}#sync:empty{display:none}
 @media(max-width:760px){#sync{order:9;flex-basis:100%;width:100%;text-align:center}}
+.back{display:none}
+@media(max-width:760px){
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--paper);z-index:50}
+.content{padding-top:calc(var(--s4) + env(safe-area-inset-top))}
+#auth{padding-top:env(safe-area-inset-top)}
+#toast{top:calc(var(--s4) + env(safe-area-inset-top))}
+.set .tools{flex-direction:column;align-items:stretch}.set .tools button{width:100%}
+nav{align-items:end}
+nav button[data-page="lancar"],nav button[data-page="lancar"][aria-current="page"],:root[data-theme="dark"] nav button[data-page="lancar"]{background:none;color:var(--soft)}
+nav button[data-page="lancar"] svg{box-sizing:content-box;width:26px;height:26px;margin-top:-26px;padding:13px;border-radius:50%;background:var(--primary);color:var(--on-primary);border:4px solid var(--panel);box-shadow:0 4px 12px rgba(16,50,85,.25)}
+nav button[data-page="lancar"][aria-current="page"],:root[data-theme="dark"] nav button[data-page="lancar"][aria-current="page"]{color:var(--primary);font-weight:700}
+.back{display:inline-flex;align-items:center;min-height:var(--touch);margin:0 0 var(--s2);padding:0;background:none;border:0;color:var(--primary);font-weight:600}
+.menu{display:grid;gap:var(--s3);margin-top:var(--s4)}.menu button{justify-content:flex-start;gap:var(--s3);min-height:56px}.menu svg{width:20px;height:20px}
+}
 </style>
 </head>
 <body>
@@ -487,11 +501,11 @@ function render(){
   $('#userName').textContent=user.name;
   $('#avatar').innerHTML=avatar();
   $('#theme').textContent=data.theme==='dark'?'Modo claro':'Modo escuro';
-  $('#nav').innerHTML=Object.entries(PAGES).map(([k,v])=>{const n=v;return `<button data-page="${k}" title="${n}" aria-label="${n}" ${k===page?'aria-current="page"':''} ${first&&k!=='config'?'disabled':''}>${svg(k==='registros'?'metas':k)}<span class="lbl ${k==='config'?'full':''}">${n}</span>${k==='config'?'<span class="short" aria-hidden="true">Ajustes</span>':''}</button>`}).join('');
+  $('#nav').innerHTML=Object.entries(PAGES).map(([k,v])=>{const n=v;return `<button data-page="${k}" title="${n}" aria-label="${n}" ${k===page||(k==='mais'&&['registros','config'].includes(page)&&innerWidth<=760)?'aria-current="page"':''} ${first&&k!=='config'?'disabled':''}>${svg(k==='registros'?'metas':k)}<span class="lbl ${k==='config'?'full':''}">${n}</span>${k==='config'?'<span class="short" aria-hidden="true">Ajustes</span>':''}</button>`}).join('');
   $('#mini').innerHTML=svg('menu');$('#mini').setAttribute('aria-label',data.mini?'Expandir menu':'Recolher menu');
   $('#picker').hidden=['config','lancamentos','mais'].includes(page);
   drawPicker();
-  $('#view').innerHTML=({painel,lancamentos,lancar,contas,registros,config,mais})[page]();
+  $('#view').innerHTML=(['registros','config'].includes(page)&&!first?'<button type="button" class="back" data-page="mais">‹ Voltar</button>':'')+({painel,lancamentos,lancar,contas,registros,config,mais})[page]();
   if(page==='painel')paint();
   labelTables();
   notice='';
@@ -619,7 +633,9 @@ async function billForm(b){
   save();render();toast(b?'Conta atualizada':'Conta cadastrada',desc);
 }
 function mais(){
-  return `<h1>Mais</h1><div class="formats">${['registros','config'].map(k=>`<button class="btn ghost" data-page="${k}">${svg(k==='registros'?'metas':k)}${PAGES[k]}</button>`).join('')}</div>`;
+  return `<h1>Mais</h1><div class="menu">${['registros','config'].map(k=>`<button type="button" class="btn ghost" data-page="${k}">${svg(k==='registros'?'metas':k)}${PAGES[k]}</button>`).join('')}
+  <button type="button" class="btn ghost" data-act="theme">${data.theme==='dark'?'Usar modo claro':'Usar modo escuro'}</button>
+  <button type="button" class="btn red" data-act="logout">Sair da conta</button></div>`;
 }
 function labelTables(){
   document.querySelectorAll('#view table:not(.keep)').forEach(t=>{const h=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tr').forEach(r=>[...r.querySelectorAll('td')].forEach((c,i)=>c.dataset.label=h[i]))});
@@ -694,7 +710,7 @@ function config(){
   <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados são enviados para a nuvem quando houver conexão.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">Android: no Chrome, abra o menu ⋮ e toque em "Instalar app". iPhone: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>'}</section>
   <section class="box set"><h2>Notificações de contas</h2><div id="pushBox">${pushBox()}</div></section>
   <section class="box set"><h2>Senha</h2><div class="tools"><button type="button" class="btn ghost" data-act="password">Trocar senha</button></div></section>
-  <section class="box set"><h2>Seus dados</h2><p class="soft">O backup é um arquivo com os lançamentos, contas, metas e configurações. Guarde em lugar seguro.</p><div class="tools"><button type="button" class="btn" data-act="backup">Baixar backup</button><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
+  <section class="box set"><h2>Seus dados</h2><p class="soft">O backup é um arquivo com os lançamentos, contas, metas e configurações. Guarde em lugar seguro.</p><div class="tools"><button type="button" class="btn" data-act="backup">Baixar backup</button><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>${first?'<p><button type="button" class="btn ghost" data-act="logout">Sair da conta</button></p>':''}`;
 }
 
 document.addEventListener('click',async e=>{
@@ -741,6 +757,8 @@ document.addEventListener('click',async e=>{
   }
   else if(d.unpay){const c=data.bills.find(x=>x.id===d.unpay);if(await ask({title:'Desfazer pagamento?',text:'O gasto lançado por esta conta será apagado.',ok:'Desfazer',danger:true})){data.tx=data.tx.filter(x=>x.id!==c.paid);delete c.paid;save();render()}}
   else if(d.rmbill){if(await ask({title:'Excluir esta conta?',text:'Se ela já foi paga, o gasto continua nos lançamentos.',ok:'Excluir',danger:true})){data.bills=data.bills.filter(x=>x.id!==d.rmbill);save();render()}}
+  else if(d.act==='theme'){$('#theme').click()}
+  else if(d.act==='logout'){$('#logout2').click()}
   else if(d.act==='backup'){backup()}
   else if(d.act==='password'){await changePassword()}
   else if(['pushon','pushoff','pushtest'].includes(d.act)){
