@@ -6,7 +6,7 @@
 <title>Meu dinheiro</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1C74C4">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://qspusothaaedgarrcycu.supabase.co https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://qspusothaaedgarrcycu.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Meu dinheiro">
@@ -217,6 +217,7 @@ table:not(.keep) td[data-label="Ações"] .act{flex:1}}
 nav [data-page="mais"]{display:none}
 @media(max-width:760px){nav [data-page="mais"]{display:flex}nav [data-page="registros"],nav [data-page="relatorios"],nav [data-page="config"]{display:none}
 table:not(.keep) td[data-label="Ações"]{flex-wrap:wrap}td[data-label="Ações"] button{flex:1 1 auto;white-space:nowrap}td[data-label="Ações"] [data-pay],td[data-label="Ações"] [data-unpay]{flex-basis:100%}}
+#cfgForm>p{margin:var(--s4) 0}
 #sync{font-size:var(--fs-sm);color:var(--soft)}#sync:empty{display:none}
 @media(max-width:760px){#sync{order:9;flex-basis:100%;width:100%;text-align:center}}
 </style>
@@ -323,7 +324,7 @@ function migrate(d){
   if(!d.layout?.items)d.layout=personalLayout();
   d.tx.forEach(x=>x.id??=Math.random().toString(36).slice(2,10));return d;
 }
-const PAGES={painel:'Painel',lancamentos:'Lançamentos',lancar:'Cadastrar',contas:'Contas',registros:'Metas',relatorios:'Relatórios',config:'Configurações',mais:'Mais'};
+const PAGES={painel:'Painel',lancamentos:'Lançamentos',lancar:'Cadastrar',contas:'Contas',registros:'Metas',config:'Configurações',mais:'Mais'};
 let user=null,data=null,page='painel',month=today().slice(0,7),kind='gasto',notice='';
 
 const PCATS=['Moradia','Alimentação','Transporte','Saúde','Lazer','Estudos','Outros'];
@@ -458,11 +459,12 @@ $('#authForm').onsubmit=async e=>{
 };
 function enter(){
   editing=null;
-  $('#auth').hidden=true;$('#app').hidden=false;page='painel';month=today().slice(0,7);render();sync();
+  $('#auth').hidden=true;$('#app').hidden=false;page='painel';month=today().slice(0,7);render();sync();refreshPush();
 }
 async function leave(){
   if(user){
-    const uid=user.id,sent=await Promise.race([sync(),new Promise(r=>setTimeout(r,8000,false))]);
+    const uid=user.id;try{await disablePush()}catch(e){}
+    const sent=await Promise.race([sync(),new Promise(r=>setTimeout(r,8000,false))]);
     try{await api('/auth/v1/logout?scope=local',{method:'POST',token:await token()})}catch(e){}
     if(sent){store.del('cfp:data:'+uid);store.del('cfp:sync:'+uid)}
   }
@@ -476,71 +478,7 @@ const flow=()=>matchMedia('(max-width:1000px)').matches;
 matchMedia('(max-width:1000px)').addEventListener('change',()=>{drag=null;if(data)render()});
 $('#theme').onclick=()=>{data.theme=data.theme==='dark'?'light':'dark';save();render()};
 
-const libs={};
-const lib=u=>libs[u]||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/'+u;s.onload=ok;s.onerror=()=>{delete libs[u];s.remove();no(new Error(u))};document.head.append(s)});
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-function report(){
-  const list=data.tx.filter(x=>x.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
-  const inc=sum(month,'entrada'),out=sum(month,'gasto');
-  return {title:`Relatório de ${user.name}, ${monthName(month,true)}`,file:`relatorio-${month}`,list,
-    resumo:[['Entradas',inc],['Gastos',out],['Sobrou',inc-out]],
-    cats:data.cats.map(c=>[c.name,list.filter(x=>x.cat===c.name).reduce((a,x)=>a+x.value,0),c.budget]),
-    rows:list.map(x=>[br(x.date),x.time||'–',x.type==='gasto'?'Gasto':'Entrada',x.desc+(details(x)?` (${details(x)})`:''),x.cat||x.who,x.value])};
-}
-const H1=['Item','Valor'],H2=['Categoria','Gasto','Orçamento'],H3=['Data','Hora','Tipo','Descrição','Categoria ou origem','Valor'];
-const tables=r=>[['Resumo',H1,r.resumo.map(([a,b])=>[a,money(b)])],['Categorias',H2,r.cats.map(([a,b,c])=>[a,money(b),money(c)])],['Lançamentos',H3,r.rows.map(x=>[...x.slice(0,5),money(x[5])])]];
-const exporters={
-  async xlsx(r){
-    await lib('exceljs@4.4.0/dist/exceljs.min.js');
-    const wb=new ExcelJS.Workbook(),w=wb.addWorksheet('Relatório',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
-    w.columns=[{width:22},{width:16},{width:16},{width:36},{width:26},{width:18}];
-    const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),line={style:'thin',color:{argb:'FFD6E6F5'}};
-    const FMT='"R$" #,##0.00;-"R$" #,##0.00';let n=1;
-    const banner=(text,size,color)=>{w.mergeCells(n,1,n,6);const c=w.getCell(n,1);c.value=text;c.font={bold:true,size,color:{argb:'FFFFFFFF'}};c.fill=fill(color);c.alignment={vertical:'middle',indent:1};w.getRow(n).height=size*2;n++};
-    const row=(values,{head,zebra,money:m=[],color,only}={})=>{
-      values.forEach((v,i)=>{const c=w.getCell(n,i+1);c.value=v;c.border={bottom:line,top:line,left:line,right:line};c.alignment={vertical:'middle',wrapText:true};
-        if(m.includes(i))c.numFmt=FMT;
-        if(head){c.font={bold:true,color:{argb:'FF12283D'}};c.fill=fill('FFDDEEFB')}else{if(zebra)c.fill=fill('FFF3F8FD');if(color&&m.includes(i)&&(only??i)===i)c.font={bold:true,color:{argb:color}}}});
-      return n++;
-    };
-    banner(r.title,16,'FF1C74C4');n++;
-    const start=n+4+r.cats.length+3+2,end=start+Math.max(r.list.length,1)-1;
-    const total=(t,v)=>({formula:`SUMIF(C${start}:C${end},"${t}",F${start}:F${end})`,result:v});
-    banner('Resumo',12,'FF12283D');
-    const a=row(['Entradas',total('Entrada',r.resumo[0][1])],{money:[1],color:'FF147A3D'});
-    const g=row(['Gastos',total('Gasto',r.resumo[1][1])],{money:[1],color:'FFC92A17'});
-    row([r.resumo[2][0],{formula:`B${a}-B${g}`,result:r.resumo[2][1]}],{money:[1],color:r.resumo[2][1]<0?'FFC92A17':'FF1C74C4'});n++;
-    banner('Categorias de gasto',12,'FF12283D');row(H2,{head:true});
-    r.cats.forEach((c,i)=>row(c,{money:[1,2],zebra:i%2,color:'FFC92A17',only:1}));n++;
-    banner('Lançamentos',12,'FF12283D');row(H3,{head:true});
-    r.list.forEach((t,i)=>row([new Date(t.date+'T00:00:00Z'),...r.rows[i].slice(1)],{money:[5],zebra:i%2,color:t.type==='gasto'?'FFC92A17':'FF147A3D'}));
-    r.list.forEach((_,i)=>{const c=w.getCell(start+i,1);c.numFmt='dd/mm/yyyy';c.alignment={horizontal:'left'}});
-    download(new Blob([await wb.xlsx.writeBuffer()]),r.file+'.xlsx');
-  },
-  async pdf(r){
-    await lib('jspdf@2.5.2/dist/jspdf.umd.min.js');await lib('jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
-    const d=new jspdf.jsPDF();d.setFontSize(18);d.text(r.title,14,18);let y=28;
-    const clean=v=>String(v).replace(/\u00a0/g,' ');
-    for(const [t,head,body] of tables(r)){
-      if(y>260){d.addPage();y=18}
-      d.setFontSize(13);d.text(t,14,y);
-      d.autoTable({startY:y+3,head:[head],body:body.map(l=>l.map(clean)),headStyles:{fillColor:[28,116,196]}});y=d.lastAutoTable.finalY+12;
-    }
-    d.save(r.file+'.pdf');
-  },
-  async docx(r){
-    await lib('docx@8.5.0/build/index.umd.js');
-    const X=window.docx,cell=(t,h)=>new X.TableCell({margins:{top:60,bottom:60,left:100,right:100},shading:h?{fill:'1C74C4'}:undefined,children:[new X.Paragraph({children:[new X.TextRun({text:String(t),bold:h,color:h?'FFFFFF':undefined})]})]});
-    const children=[new X.Paragraph({text:r.title,heading:X.HeadingLevel.TITLE})];
-    for(const [t,head,body] of tables(r)){
-      const w=Math.floor(9000/head.length);
-      children.push(new X.Paragraph({text:t,heading:X.HeadingLevel.HEADING_1}),
-        new X.Table({columnWidths:head.map(()=>w),width:{size:100,type:X.WidthType.PERCENTAGE},rows:[new X.TableRow({tableHeader:true,children:head.map(h=>cell(h,true))}),...body.map(l=>new X.TableRow({children:l.map(v=>cell(v))}))]}));
-    }
-    download(await X.Packer.toBlob(new X.Document({sections:[{children}]})),r.file+'.docx');
-  }
-};
-
 function render(){
   setTheme(data.theme);
   const first=data.setup===false;if(first)page='config';
@@ -553,7 +491,7 @@ function render(){
   $('#mini').innerHTML=svg('menu');$('#mini').setAttribute('aria-label',data.mini?'Expandir menu':'Recolher menu');
   $('#picker').hidden=['config','lancamentos','mais'].includes(page);
   drawPicker();
-  $('#view').innerHTML=({painel,lancamentos,lancar,contas,registros,relatorios,config,mais})[page]();
+  $('#view').innerHTML=({painel,lancamentos,lancar,contas,registros,config,mais})[page]();
   if(page==='painel')paint();
   labelTables();
   notice='';
@@ -681,7 +619,7 @@ async function billForm(b){
   save();render();toast(b?'Conta atualizada':'Conta cadastrada',desc);
 }
 function mais(){
-  return `<h1>Mais</h1><div class="formats">${['registros','relatorios','config'].map(k=>`<button class="btn ghost" data-page="${k}">${svg(k==='registros'?'metas':k)}${PAGES[k]}</button>`).join('')}</div>`;
+  return `<h1>Mais</h1><div class="formats">${['registros','config'].map(k=>`<button class="btn ghost" data-page="${k}">${svg(k==='registros'?'metas':k)}${PAGES[k]}</button>`).join('')}</div>`;
 }
 function labelTables(){
   document.querySelectorAll('#view table:not(.keep)').forEach(t=>{const h=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tr').forEach(r=>[...r.querySelectorAll('td')].forEach((c,i)=>c.dataset.label=h[i]))});
@@ -690,15 +628,53 @@ function registros(){
   return `<h1>Metas</h1><p class="soft">${money(savedIn(month))} guardado em ${monthName(month,true)}${data.goal?` de ${money(data.goal)} planejados`:''}.</p>
   <section class="box set"><p><button class="btn save" data-act="addgoal">Criar meta</button></p>${goalList()}</section>`;
 }
-function relatorios(){
-  const r=report(),card=(f,k,title,text)=>`<section class="format" style="--k:${k}"><h2>${title}</h2><p>${text}</p><button class="btn" data-export="${f}">Baixar ${title}</button></section>`;
-  return `<h1>Relatórios</h1><p class="soft">Relatório de ${monthName(month,true)} com ${r.list.length} lançamentos. Para outro mês, troque no seletor acima.</p>
-  <div class="formats">${card('pdf','#C92A17','PDF','Para guardar ou imprimir.')}${card('xlsx','#1C74C4','Excel','Para conferir os valores e fazer contas.')}${card('docx','#1570EF','Word','Para escrever observações antes de enviar.')}</div>
-  <p class="soft" role="status">${notice}</p>`;
-}
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js');
+const VAPID='BDGaKfkIDpYqAeuZnIgouEYLKmvwjefVa3EsWDwUGTZionU6xC0RguiSZkK6GuC9P0QxYCGOi5yrecZQzun-rc0';
+let pushOn=false;
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function subscription(){if(!pushOk())return null;const reg=await navigator.serviceWorker.getRegistration();return reg?reg.pushManager.getSubscription():null}
+async function saveSubscription(sub){
+  const j=sub.toJSON();
+  await api('/rest/v1/assinaturas?on_conflict=endpoint',{token:await token(),body:[{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,user_id:user.id}],headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+}
+async function refreshPush(){
+  try{const sub=await subscription();pushOn=!!sub&&Notification.permission==='granted';if(pushOn)await saveSubscription(sub)}catch(e){console.warn(e.message)}
+  if(page==='config'&&user)$('#pushBox')&&($('#pushBox').innerHTML=pushBox());
+}
+async function enablePush(){
+  if(await Notification.requestPermission()!=='granted')return tell('Notificações bloqueadas','Libere as notificações deste site nas configurações do navegador e tente de novo.');
+  const key=Uint8Array.from(atob(VAPID.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await saveSubscription(sub);pushOn=true;toast('Notificações ativadas','Neste aparelho.');
+}
+async function disablePush(){
+  const sub=await subscription();if(!sub)return;
+  try{await api('/rest/v1/assinaturas?endpoint=eq.'+encodeURIComponent(sub.endpoint),{method:'DELETE',token:await token()})}catch(e){console.warn(e.message)}
+  await sub.unsubscribe();pushOn=false;
+}
+function pushBox(){
+  if(!pushOk())return '<p class="soft">Este navegador não permite notificações. No iPhone, instale o app na Tela de Início e abra por lá.</p>';
+  return `<p class="soft">Um aviso por dia, às 9h, quando houver conta atrasada ou vencendo em até 3 dias. ${pushOn?'<strong>Ativadas neste aparelho.</strong>':'Desativadas neste aparelho.'}</p><div class="tools">${pushOn?'<button type="button" class="btn ghost" data-act="pushtest">Enviar aviso de teste</button><button type="button" class="btn ghost" data-act="pushoff">Desativar</button>':'<button type="button" class="btn" data-act="pushon">Ativar notificações</button>'}</div>`;
+}
+function backup(){
+  download(new Blob([JSON.stringify({app:'meu-dinheiro',versao:1,criado_em:new Date().toISOString(),dados:data},null,1)],{type:'application/json'}),`meu-dinheiro-backup-${today()}.json`);
+  toast('Backup baixado','Procure na pasta de downloads.');
+}
+async function changePassword(){
+  const r=await ask({title:'Trocar senha',ok:'Trocar senha',body:`<div><label for="pOld">Senha atual</label><input id="pOld" name="old" type="password" required autocomplete="current-password"></div>
+    <div><label for="pNew">Nova senha (mínimo 8 caracteres)</label><input id="pNew" name="pw" type="password" required minlength="8" autocomplete="new-password"></div>
+    <div><label for="pNew2">Repita a nova senha</label><input id="pNew2" name="pw2" type="password" required minlength="8" autocomplete="new-password"></div>`});
+  if(!r)return;
+  if(r.pw!==r.pw2)return tell('Senhas diferentes','A nova senha e a repetição precisam ser iguais.');
+  let session;
+  try{session=keepSession(await api('/auth/v1/token?grant_type=password',{body:{email:store.get('cfp:auth').mail,password:r.old}}))}
+  catch(e){return tell('Não foi possível trocar',e.status===400?'A senha atual está incorreta.':'Confira a internet e tente de novo.')}
+  try{await api('/auth/v1/user',{method:'PUT',token:session.access,body:{password:r.pw}});toast('Senha trocada','Use a nova no próximo login.')}
+  catch(e){tell('Não foi possível trocar',e.status===422?'Essa senha não foi aceita. Escolha outra, diferente da atual.':'Confira a internet e tente de novo.')}
+}
 function config(){
   const first=data.setup===false;
   return `<h1>${first?'Vamos configurar seu sistema':'Configurações'}</h1>${first?'<p class="soft">Confira seus dados e salve para liberar o sistema.</p>':''}
@@ -716,7 +692,9 @@ function config(){
   <button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></section>
   <p><button class="btn save">Salvar configurações</button> <span class="pos" role="status">${notice}</span></p></form>
   <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados são enviados para a nuvem quando houver conexão.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">Android: no Chrome, abra o menu ⋮ e toque em "Instalar app". iPhone: no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>'}</section>
-  <section class="box set"><h2>Seus dados</h2><div class="tools"><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
+  <section class="box set"><h2>Notificações de contas</h2><div id="pushBox">${pushBox()}</div></section>
+  <section class="box set"><h2>Senha</h2><div class="tools"><button type="button" class="btn ghost" data-act="password">Trocar senha</button></div></section>
+  <section class="box set"><h2>Seus dados</h2><p class="soft">O backup é um arquivo com os lançamentos, contas, metas e configurações. Guarde em lugar seguro.</p><div class="tools"><button type="button" class="btn" data-act="backup">Baixar backup</button><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
 }
 
 document.addEventListener('click',async e=>{
@@ -763,12 +741,16 @@ document.addEventListener('click',async e=>{
   }
   else if(d.unpay){const c=data.bills.find(x=>x.id===d.unpay);if(await ask({title:'Desfazer pagamento?',text:'O gasto lançado por esta conta será apagado.',ok:'Desfazer',danger:true})){data.tx=data.tx.filter(x=>x.id!==c.paid);delete c.paid;save();render()}}
   else if(d.rmbill){if(await ask({title:'Excluir esta conta?',text:'Se ela já foi paga, o gasto continua nos lançamentos.',ok:'Excluir',danger:true})){data.bills=data.bills.filter(x=>x.id!==d.rmbill);save();render()}}
-  else if(d.export){
-    b.disabled=true;b.textContent='Gerando…';
-    b.setAttribute('aria-busy','true');
-    try{await exporters[d.export](report());toast('Arquivo gerado','Procure na pasta de downloads.')}
-    catch(err){console.error(err);await tell('Não foi possível gerar o arquivo','Confira a conexão com a internet e tente de novo.')}
-    render();
+  else if(d.act==='backup'){backup()}
+  else if(d.act==='password'){await changePassword()}
+  else if(['pushon','pushoff','pushtest'].includes(d.act)){
+    b.disabled=true;
+    try{
+      if(d.act==='pushon')await enablePush();
+      else if(d.act==='pushoff')await disablePush();
+      else{await sync();const r=await api('/functions/v1/avisar-contas',{body:{},token:await token()});r.enviados?toast('Aviso enviado','Deve chegar em alguns segundos.'):await tell('O aviso não foi enviado','Desative as notificações, ative de novo e repita o teste.')}
+    }catch(e){console.warn(e.message);await tell('Não deu certo','Confira a internet e tente de novo.')}
+    b.disabled=false;const box=$('#pushBox');if(box)box.innerHTML=pushBox();
   }
   else if(d.del){if(await ask({title:'Excluir lançamento?',text:'Ele sai dos totais e não dá para desfazer.',ok:'Excluir',danger:true})){data.tx=data.tx.filter(x=>x.id!==d.del);save();render()}}
   else if(d.act==='clear'){if(await ask({title:'Apagar todos os lançamentos?',text:'Não dá para desfazer.',ok:'Apagar tudo',danger:true})){data.tx=[];data.bills=[];save();render()}}
