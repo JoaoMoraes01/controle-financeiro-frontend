@@ -213,6 +213,8 @@ table:not(.keep) td[data-label="Ações"] .act{flex:1}}
 nav [data-page="mais"]{display:none}
 @media(max-width:760px){nav [data-page="mais"]{display:flex}nav [data-page="registros"],nav [data-page="relatorios"],nav [data-page="config"]{display:none}
 table:not(.keep) td[data-label="Ações"]{flex-wrap:wrap}td[data-label="Ações"] button{flex:1 1 auto;white-space:nowrap}td[data-label="Ações"] [data-pay],td[data-label="Ações"] [data-unpay]{flex-basis:100%}}
+#sync{font-size:var(--fs-sm);color:var(--soft)}#sync:empty{display:none}
+@media(max-width:760px){#sync{order:9;flex-basis:100%;width:100%;text-align:center}}
 </style>
 </head>
 <body>
@@ -224,12 +226,9 @@ table:not(.keep) td[data-label="Ações"]{flex-wrap:wrap}td[data-label="Ações"
     <div class="show" aria-hidden="true"><small>Exemplo: sobrou neste mês</small><div class="big">R$ 4.640,00</div><div class="cols"><i style="height:22%"></i><i style="height:38%"></i><i style="height:55%"></i><i style="height:100%"></i><i style="height:80%"></i><i style="height:48%"></i></div></div>
   </div>
   <form id="authForm">
-    <div class="seg" role="tablist"><button type="button" role="tab" id="tabIn">Entrar</button><button type="button" role="tab" id="tabUp">Criar conta</button></div>
     <h1 id="authTitle">Que bom te ver de novo</h1>
-    <div id="nameRow"><label for="aName">Seu nome</label><input id="aName" autocomplete="name"></div>
     <div><label for="aMail">E-mail</label><input id="aMail" type="email" required autocomplete="email"></div>
     <div><label for="aPass">Senha (mínimo 6 caracteres)</label><div class="pw"><input id="aPass" type="password" required minlength="6"><button type="button" id="eye">Mostrar</button></div></div>
-    <label class="check" id="demoRow"><input type="checkbox" id="aDemo" checked> Começar com dados de exemplo</label>
     <p class="msg neg" id="authMsg" role="alert"></p>
     <button class="btn" id="authBtn">Entrar</button>
   </form>
@@ -247,7 +246,7 @@ table:not(.keep) td[data-label="Ações"]{flex-wrap:wrap}td[data-label="Ações"
   <div class="content">
     <div class="bar">
       <div class="user"><div class="avatar" id="avatar"></div><div><span class="soft">Bem-vindo,</span><br><strong id="userName"></strong></div></div>
-      <div class="tools"><div class="mp" id="picker"></div><button class="btn ghost" id="theme"></button><button class="btn red" id="logout2" type="button">Sair</button></div>
+      <div class="tools"><div class="mp" id="picker"></div><span id="sync" role="status"></span><button class="btn ghost" id="theme"></button><button class="btn red" id="logout2" type="button">Sair</button></div>
     </div>
     <main id="view"></main>
   </div>
@@ -278,7 +277,7 @@ function ask({title,text='',body='',ok='Confirmar',danger=false,cancel='Cancelar
 const tell=(title,text)=>ask({title,text,ok:'Entendi',cancel:''});
 const PATHS={lancamentos:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',contas:'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4M8 15l2.5 2.5L16 13',mais:'M5 12h.01M12 12h.01M19 12h.01',metas:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h.01',camera:'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6',grid:'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',painel:'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',lancar:'M12 5v14M5 12h14',registros:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7M18 15c2.5.6 4 2.6 4 6',relatorios:'M6 3h9l4 4v14H6zM9 13h7M9 17h7',config:'M4 7h10M18 7h2M4 17h4M12 17h8M16 4v6M10 14v6',menu:'M4 6h16M4 12h16M4 18h16'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[k]}"/></svg>`;
-function avatar(){const ph=(store.get('cfp:users')||{})[user.mail]?.photo;return ph?`<img src="${esc(ph)}" alt="Sua foto">`:esc(user.name.trim()[0].toUpperCase())}
+function avatar(){const ph=data.photo;return ph?`<img src="${esc(ph)}" alt="Sua foto">`:esc(user.name.trim()[0].toUpperCase())}
 const num=v=>Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const parse=v=>Number(String(v).replace(/\D/g,''))/100;
 const phone=v=>{const d=v.replace(/\D/g,'').slice(0,11);if(d.length<3)return d?'('+d:'';const r=d.slice(2),cut=d.length>10?5:4;return `(${d.slice(0,2)}) `+(r.length>cut?r.slice(0,cut)+'-'+r.slice(cut):r)};
@@ -321,62 +320,142 @@ function migrate(d){
   d.tx.forEach(x=>x.id??=Math.random().toString(36).slice(2,10));return d;
 }
 const PAGES={painel:'Painel',lancamentos:'Lançamentos',lancar:'Cadastrar',contas:'Contas',registros:'Metas',relatorios:'Relatórios',config:'Configurações',mais:'Mais'};
-let user=null,data=null,page='painel',month=today().slice(0,7),kind='gasto',signup=false,notice='';
+let user=null,data=null,page='painel',month=today().slice(0,7),kind='gasto',notice='';
 
 const PCATS=['Moradia','Alimentação','Transporte','Saúde','Lazer','Estudos','Outros'];
-function personalSample(){
-  const now=new Date(),tx=[],base=[1200,850,320,180,260,200,150],budget=[1200,900,400,250,300,250,200];
-  const mm=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  for(let i=0;i<6;i++){const m=mm(new Date(now.getFullYear(),now.getMonth()-5+i,1));
-    base.forEach((v,c)=>tx.push({type:'gasto',date:m+'-10',time:'12:00',desc:PCATS[c],cat:PCATS[c],value:Math.round(v*[.95,1.02,.9,1.05,.97,1][i])}));
-    tx.push({type:'entrada',date:m+'-05',time:'09:00',desc:'Salário do mês',who:'Trabalho',value:4200,extra:{'Tipo de renda':'Salário'}});}
-  const today_=mm(now)+'-06';
-  return {tx,theme:data?.theme||'light',cats:PCATS.map((name,i)=>({name,budget:budget[i]})),goal:600,goals:[
-    {id:'g1',name:'Reserva de emergência',target:10000,due:'',moves:[1,2,3,4,5].map(n=>({date:mm(new Date(now.getFullYear(),now.getMonth()-n,1))+'-06',value:420})).concat({date:today_,value:300})},
-    {id:'g2',name:'Notebook novo',target:5000,due:(now.getFullYear()+1)+'-06-30',moves:[{date:today_,value:350}]}]};
-}
-const sample=()=>{const d=migrate(personalSample()),t=today(),day=n=>new Date(Date.parse(t+'T12:00Z')+n*864e5).toISOString().slice(0,10);
-  d.bills=[['Internet',99.9,2,'Moradia',true],['Energia',180,9,'Moradia',true],['Curso de inglês',150,-1,'Estudos',false]].map(([desc,value,n,cat,monthly],i)=>({id:'b'+i,desc,value,cat,monthly,due:day(n),day:+day(n).slice(8)}));return d};
-async function hash(s){
-  if(crypto.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-  return btoa(unescape(encodeURIComponent(s)));
-}
-const save=()=>store.set('cfp:data:'+user.mail,data);
+const save=()=>{store.set('cfp:data:'+user.id,data);schedule()};
 const sum=(m,t)=>data.tx.filter(x=>x.type===t&&x.date.startsWith(m)).reduce((a,x)=>a+x.value,0);
 const months=()=>[...new Set([today().slice(0,7),...data.tx.map(x=>x.date.slice(0,7))])].sort().reverse();
 
 function setTheme(t){document.documentElement.dataset.theme=t}
-function authMode(){
-  $('#authTitle').textContent=signup?'Vamos começar':'Que bom te ver de novo';
-  $('#authBtn').textContent=signup?'Criar conta':'Entrar';
-  $('#nameRow').hidden=$('#demoRow').hidden=!signup;
-  $('#aName').required=signup;
-  $('#tabIn').setAttribute('aria-selected',!signup);$('#tabUp').setAttribute('aria-selected',signup);
-  $('#authMsg').textContent='';
-}
-$('#tabIn').onclick=()=>{signup=false;authMode()};$('#tabUp').onclick=()=>{signup=true;authMode()};
 $('#eye').onclick=()=>{const i=$('#aPass'),show=i.type==='password';i.type=show?'text':'password';$('#eye').textContent=show?'Ocultar':'Mostrar'};
+// ---------- Supabase: login e sincronização ----------
+const SB='https://qspusothaaedgarrcycu.supabase.co',KEY='sb_publishable_EYFWIz2dJM2CLRG73NriQA_GwCrRghF';
+async function api(path,{body,method=body?'POST':'GET',headers={},token}={}){
+  const r=await fetch(SB+path,{method,signal:AbortSignal.timeout(20000),headers:{apikey:KEY,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw Object.assign(new Error('supabase '+r.status),{status:r.status});
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+function keepSession(t){const x={id:t.user.id,mail:t.user.email,access:t.access_token,refresh:t.refresh_token,until:Date.now()+(t.expires_in-60)*1000};store.set('cfp:auth',x);return x}
+async function token(){
+  let x=store.get('cfp:auth');if(!x)throw new Error('sem sessão');
+  if(Date.now()>x.until)x=keepSession(await api('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:x.refresh}}));
+  return x.access;
+}
+const TABLES={
+  lancamentos:{key:'tx',
+    to:x=>({id:x.id,tipo:x.type,data:x.date,hora:x.time||null,descricao:x.desc||'',categoria:x.cat??null,valor:+x.value,origem:x.who??null,extra:x.extra??null,editado_por:x.edited??null}),
+    from:r=>clean({id:r.id,type:r.tipo,date:r.data,time:r.hora,desc:r.descricao,cat:r.categoria,value:+r.valor,who:r.origem,extra:r.extra,edited:r.editado_por})},
+  contas:{key:'bills',
+    to:b=>({id:b.id,descricao:b.desc,valor:+b.value,vencimento:b.due,categoria:b.cat??null,dia:b.day??null,mensal:!!b.monthly,pago_id:b.paid??null,gerou_proxima:!!b.spawned}),
+    from:r=>clean({id:r.id,desc:r.descricao,value:+r.valor,due:r.vencimento,cat:r.categoria,day:r.dia,monthly:r.mensal,paid:r.pago_id,spawned:r.gerou_proxima||null})},
+  metas:{key:'goals',
+    to:g=>({id:g.id,nome:g.name,alvo:+g.target,prazo:g.due||null,movimentos:g.moves||[]}),
+    from:r=>({id:r.id,name:r.nome,target:+r.alvo,due:r.prazo||'',moves:r.movimentos})}};
+const clean=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null));
+const norm=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort()):x);
+const PREFS=['name','photo','cats','goal','theme','mini','layout','setup'];
+const prefs=d=>Object.fromEntries(PREFS.filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));
+const blank=name=>migrate({tx:[],bills:[],goals:[],goal:0,theme:'light',setup:false,name,cats:PCATS.map(n=>({name:n,budget:0}))});
+async function pull(table,tk){
+  const all=[];
+  for(let i=0;;i+=1000){const part=await api(`/rest/v1/${table}?select=*&order=${table==='preferencias'?'user_id':'id'}&limit=1000&offset=${i}`,{token:tk});all.push(...part);if(part.length<1000)return all}
+}
+const upsert=(table,rows,tk,keys)=>api(`/rest/v1/${table}?on_conflict=${keys}`,{body:rows,token:tk,headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+
+// O aparelho guarda uma cópia do que já foi enviado. O que estiver diferente dela é o que falta enviar.
+let syncing=null,syncTimer,syncState='';
+function showSync(s){syncState=s;const el=$('#sync');if(el)el.textContent=s}
+function schedule(ms=800){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
+const busy=()=>$('#modal').open||drag||arranging||picker.open||['lancar','config'].includes(page);
+function sync(){
+  if(syncing)return syncing;
+  if(!user||!data)return Promise.resolve(false);
+  return syncing=(async()=>{
+    const uid=user.id,sk='cfp:sync:'+uid,shadow=store.get(sk)||{lancamentos:{},contas:{},metas:{},prefs:null};
+    try{
+      showSync('Sincronizando…');
+      const tk=await token(),before=norm(data);
+      // 1. envia o que mudou ou foi apagado neste aparelho
+      for(const[table,t]of Object.entries(TABLES)){
+        const list=data[t.key]||[],ids=new Set(list.map(x=>x.id));
+        const changed=list.map(t.to).filter(r=>norm(r)!==shadow[table][r.id]);
+        const gone=Object.keys(shadow[table]).filter(id=>!ids.has(id)).map(id=>({...JSON.parse(shadow[table][id]),excluido_em:new Date().toISOString()}));
+        const out=[...changed.map(r=>({...r,excluido_em:null})),...gone];
+        if(out.length){await upsert(table,out.map(r=>({user_id:uid,...r})),tk,'user_id,id');changed.forEach(r=>shadow[table][r.id]=norm(r));gone.forEach(r=>delete shadow[table][r.id]);store.set(sk,shadow)}
+      }
+      if(shadow.prefs&&norm(prefs(data))!==shadow.prefs){await upsert('preferencias',[{user_id:uid,dados:prefs(data)}],tk,'user_id');shadow.prefs=norm(prefs(data));store.set(sk,shadow)}
+      // 2. traz o que está no banco
+      const next={...data},fresh={lancamentos:{},contas:{},metas:{},prefs:null};
+      for(const[table,t]of Object.entries(TABLES)){
+        const rows=(await pull(table,tk)).filter(r=>!r.excluido_em),map=new Map(rows.map(r=>[r.id,t.from(r)]));
+        const kept=(data[t.key]||[]).filter(x=>map.has(x.id)).map(x=>map.get(x.id)),have=new Set(kept.map(x=>x.id));
+        next[t.key]=[...kept,...[...map.values()].filter(x=>!have.has(x.id))];
+        next[t.key].forEach(x=>fresh[table][x.id]=norm(t.to(x)));
+      }
+      const[p]=await pull('preferencias',tk);
+      if(p){Object.assign(next,p.dados);fresh.prefs=norm(prefs(next))}
+      else{await upsert('preferencias',[{user_id:uid,dados:prefs(data)}],tk,'user_id');fresh.prefs=norm(prefs(data))}
+      if(!user||user.id!==uid)return false;
+      // se algo mudou durante a busca, ou há um formulário aberto, tenta de novo depois
+      if(norm(data)!==before){schedule(1500);return false}
+      if(norm(next)!==before){
+        if(busy()&&!$('#app').hidden){schedule(5000);showSync('');return false}
+        data=migrate(next);user.name=data.name||user.name;store.set('cfp:data:'+uid,data);if(!$('#app').hidden)render();
+      }
+      store.set(sk,fresh);showSync('Salvo na nuvem');return true;
+    }catch(err){
+      console.warn(err.message);
+      const out=err.status===400||err.status===401;
+      showSync(navigator.onLine===false||!err.status?'Sem internet: salvo no aparelho':out?'Saia e entre de novo para sincronizar':'Erro ao sincronizar');
+      return false;
+    }finally{syncing=null}
+  })();
+}
+addEventListener('online',()=>sync());
+addEventListener('offline',()=>showSync('Sem internet: salvo no aparelho'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+
+// Dados criados na versão sem banco, guardados só neste aparelho.
+const oldKeys=()=>Object.keys(store.get('cfp:users')||{});
+async function adoptOld(){
+  const mail=oldKeys().find(m=>{const d=store.get('cfp:data:'+m);return d&&(d.tx.length||d.bills?.length||d.goals?.length)});
+  if(!mail)return;
+  const r=await ask({title:'Enviar os dados deste aparelho?',text:'Há lançamentos salvos aqui antes da conta na nuvem. Se forem só exemplos, escolha "Não enviar".',ok:'Enviar',cancel:'Não enviar'});
+  if(r){const d=store.get('cfp:data:'+mail),u=store.get('cfp:users')[mail];data=migrate({...d,bills:d.bills||[],goals:d.goals||[],name:u.name,photo:u.photo});user.name=u.name;store.set('cfp:data:'+user.id,data)}
+  store.del('cfp:users');
+}
+async function start(session){
+  const saved=store.get('cfp:data:'+session.id),name=session.mail.split('@')[0];
+  user={id:session.id,mail:session.mail,name:saved?.name||name};
+  if(saved){data=migrate(saved);enter();return true}
+  // aparelho novo: busca tudo antes de mostrar o app
+  store.del('cfp:sync:'+session.id);data=blank(name);
+  const tk=await token(),has=(await pull('preferencias',tk)).length;
+  if(!has)await adoptOld();
+  if(!await sync())throw new Error('sync');
+  enter();return true;
+}
 $('#authForm').onsubmit=async e=>{
   e.preventDefault();
-  const users=store.get('cfp:users')||{},mail=$('#aMail').value.trim().toLowerCase(),pw=await hash(mail+$('#aPass').value);
-  if(signup){
-    if(users[mail]){$('#authMsg').textContent='Esse e-mail já tem conta. Use "Entrar".';return}
-    const name=$('#aName').value.trim();
-    if(!name){$('#authMsg').textContent='Digite seu nome.';return}
-    users[mail]={name,pw};store.set('cfp:users',users);
-    data=sample();if(!$('#aDemo').checked){data.tx=[];data.goal=0;data.cats.forEach(c=>c.budget=0);data.goals=[];data.bills=[]}data.setup=false
-    user={mail,name};save();
-  }else{
-    if(users[mail]?.pw!==pw){$('#authMsg').textContent='E-mail ou senha incorretos.';return}
-    user={mail,name:users[mail].name};
+  const msg=$('#authMsg'),btn=$('#authBtn');msg.textContent='';btn.disabled=true;btn.textContent='Entrando…';
+  try{
+    const s=keepSession(await api('/auth/v1/token?grant_type=password',{body:{email:$('#aMail').value.trim().toLowerCase(),password:$('#aPass').value}}));
+    await start(s);$('#authForm').reset();
+  }catch(err){
+    store.del('cfp:auth');user=data=null;
+    msg.textContent=err.status===400?'E-mail ou senha incorretos.':'Não foi possível entrar. Confira a internet e tente de novo.';
   }
-  store.set('cfp:session',mail);$('#authForm').reset();enter();
+  btn.disabled=false;btn.textContent='Entrar';
 };
 function enter(){
-  data=migrate(store.get('cfp:data:'+user.mail)||data);editing=null;save();
-  $('#auth').hidden=true;$('#app').hidden=false;page='painel';month=today().slice(0,7);render();
+  editing=null;
+  $('#auth').hidden=true;$('#app').hidden=false;page='painel';month=today().slice(0,7);render();sync();
 }
-function leave(){store.del('cfp:session');user=data=null;$('#app').hidden=true;$('#auth').hidden=false;signup=!Object.keys(store.get('cfp:users')||{}).length;authMode()}
+async function leave(){
+  if(user)await Promise.race([sync(),new Promise(r=>setTimeout(r,4000))]);
+  store.del('cfp:auth');clearTimeout(syncTimer);user=data=null;$('#app').hidden=true;$('#auth').hidden=false;
+}
 $('#logout').onclick=leave;
 $('#logout2').onclick=async()=>{if(await ask({title:'Sair da conta?',ok:'Sair',danger:true}))leave()};
 let toastTimer;
@@ -624,8 +703,8 @@ function config(){
   ${data.cats.map((c,i)=>`<div class="cat"><input id="n${i}" aria-label="Nome da categoria" value="${esc(c.name)}" required><input id="b${i}" inputmode="numeric" data-mask="money" placeholder="0,00" aria-label="Orçamento em reais" value="${c.budget?num(c.budget):''}">${act('del',`data-rmcat="${i}"`,'Apagar')}</div>`).join('')}
   <button type="button" class="btn ghost" data-act="addcat">Adicionar categoria</button></section>
   <p><button class="btn save">Salvar configurações</button> <span class="pos" role="status">${notice}</span></p></form>
-  <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados ficam só neste aparelho.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">No Chrome do Android, abra o menu ⋮ e toque em "Instalar app" ou "Adicionar à tela inicial".</p>'}</section>
-  <section class="box set"><h2>Seus dados</h2><div class="tools"><button class="btn ghost" data-act="demo">Carregar dados de exemplo</button><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
+  <section class="box set"><h2>Aplicativo no celular</h2><p class="soft">Instalado, ele abre pela tela inicial e funciona sem internet. Os dados são enviados para a nuvem quando houver conexão.</p>${installEvt?act('plain','data-act="install"','Instalar aplicativo'):'<p class="soft">No Chrome do Android, abra o menu ⋮ e toque em "Instalar app" ou "Adicionar à tela inicial".</p>'}</section>
+  <section class="box set"><h2>Seus dados</h2><div class="tools"><button class="btn red" data-act="clear">Apagar todos os lançamentos</button></div></section>`;
 }
 
 document.addEventListener('click',async e=>{
@@ -682,7 +761,6 @@ document.addEventListener('click',async e=>{
   else if(d.del){if(await ask({title:'Excluir lançamento?',text:'Ele sai dos totais e não dá para desfazer.',ok:'Excluir',danger:true})){data.tx=data.tx.filter(x=>x.id!==d.del);save();render()}}
   else if(d.act==='clear'){if(await ask({title:'Apagar todos os lançamentos?',text:'Não dá para desfazer.',ok:'Apagar tudo',danger:true})){data.tx=[];data.bills=[];save();render()}}
   else if(d.act==='install'){installEvt.prompt();await installEvt.userChoice;installEvt=null;render()}
-  else if(d.act==='demo'){if(await ask({title:'Carregar dados de exemplo?',text:'Os lançamentos, categorias e configurações atuais serão substituídos.',ok:'Carregar',danger:true})){const keep={setup:data.setup,mini:data.mini,layout:data.layout};data={...sample(),...keep};save();render()}}
   else if(d.act==='addcat'){
     const r=await ask({title:'Nova categoria de gasto',ok:'Criar categoria',body:'<div><label for="mName">Nome</label><input id="mName" name="name" required maxlength="40" placeholder="Ex.: Marketing"></div><div><label for="mBud">Orçamento mensal em R$ (opcional)</label><input id="mBud" name="budget" inputmode="numeric" data-mask="money" placeholder="0,00"></div>'});
     const name=r?.name.trim();if(!name)return;
@@ -721,12 +799,12 @@ document.addEventListener('submit',e=>{
     [...data.tx,...(data.bills||[])].forEach(x=>{if(map.has(x.cat))x.cat=map.get(x.cat)});
     data.cats=names.map((name,i)=>({name,budget:parse($('#b'+i).value)}));
     user.name=$('#uName').value.trim()||user.name;
-    const users=store.get('cfp:users');users[user.mail].name=user.name;store.set('cfp:users',users);
+    data.name=user.name;
     save();page='painel';render();scrollTo(0,0);toast(first?'Tudo pronto, '+user.name+'!':'Configurações salvas',first?'Seu painel já está liberado.':'As mudanças já aparecem no painel.');
   }
 });
 function setPhoto(url){
-  const users=store.get('cfp:users');if(url)users[user.mail].photo=url;else delete users[user.mail].photo;store.set('cfp:users',users);
+  if(url)data.photo=url;else data.photo=null;save();
   $('#avatar').innerHTML=$('#photoPrev').innerHTML=avatar();
 }
 function loadPhoto(file){
@@ -778,10 +856,11 @@ document.addEventListener('input',e=>{
   if(m==='money'){const d=e.target.value.replace(/\D/g,'').slice(0,13);e.target.value=d?num(d/100):''}
   if(m==='phone')e.target.value=phone(e.target.value);
 });
-(function(){
-  const mail=store.get('cfp:session'),u=(store.get('cfp:users')||{})[mail];
-  if(u){user={mail,name:u.name};data=store.get('cfp:data:'+mail);if(data)return enter()}
-  leave();
+(async function(){
+  store.del('cfp:session');
+  const session=store.get('cfp:auth');
+  if(session)try{return await start(session)}catch(e){store.del('cfp:auth');user=data=null}
+  $('#auth').hidden=false;
 })();
 </script>
 </body>
