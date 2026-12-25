@@ -1,7 +1,13 @@
 // Guarda o aplicativo no aparelho para abrir sem internet.
-const CACHE='cfp-v2';
+const CACHE='cfp-v3';
 const FILES=[
  "./",
+ "css/style.css",
+ "js/base.js",
+ "js/nuvem.js",
+ "js/telas.js",
+ "js/aparelho.js",
+ "js/eventos.js",
  "manifest.webmanifest",
  "icons/icon-192.png",
  "icons/icon-512.png",
